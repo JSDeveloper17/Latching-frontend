@@ -17,6 +17,12 @@ import { api } from "../api.js";
 import PrimaryButton from "../components/PrimaryButton.jsx";
 import TopNav from "../components/TopNav.jsx";
 
+// The backend verifies Flipkart credentials by launching a real browser via
+// Selenium, which routinely takes 50s+ and can take up to the backend's
+// FLIPKART_VERIFICATION_TIMEOUT_MS (240s). The shared axios client times out at
+// 30s, which is far too short for this one call, so we give it a longer window.
+const FLIPKART_CONNECT_TIMEOUT_MS = 250000;
+
 function apiErrorMessage(error, fallback) {
   const message = error.response?.data?.message || fallback;
   const requestId = error.response?.data?.requestId || error.response?.headers?.["x-request-id"];
@@ -83,7 +89,9 @@ export default function FlipkartSettingsPage({ onNavigate, user, onLogout }) {
     setIsSubmitting(true);
 
     try {
-      const response = await api.post("/settings/flipkart/connect", form);
+      const response = await api.post("/settings/flipkart/connect", form, {
+        timeout: FLIPKART_CONNECT_TIMEOUT_MS
+      });
       setAccount(response.data.account);
       setForm((current) => ({ ...current, sellerPassword: "" }));
       setSuccess(response.data.verification?.message || "Flipkart account connected and verified.");
@@ -266,6 +274,12 @@ export default function FlipkartSettingsPage({ onNavigate, user, onLogout }) {
               <PrimaryButton disabled={isSubmitting} icon={isSubmitting ? Loader2 : CheckCircle2} className="mt-7 w-full">
                 {isSubmitting ? "Verifying Flipkart Login" : "Save & Verify"}
               </PrimaryButton>
+
+              {isSubmitting ? (
+                <p className="mt-4 text-center text-xs leading-5 text-slate-400">
+                  Verifying securely in a real browser session. This can take up to a minute — please don't close this page.
+                </p>
+              ) : null}
             </div>
           </motion.form>
         </motion.section>
